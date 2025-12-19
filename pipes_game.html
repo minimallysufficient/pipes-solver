@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pipes Game Demo</title>
+    <link rel="stylesheet" href="pipes.css">
+    <style>
+        body {
+            font-family: sans-serif;
+            background-color: #f4f4f4;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        h1 {
+            color: #333;
+        }
+        #game-container {
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Pipes Puzzle</h1>
+    <p>Click on the tiles to rotate them.</p>
+
+    <div id="game-container"></div>
+
+    <script src="pipes.js"></script>
+    <script>
+        // Example logic: Initialize a 4x4 board
+        // Using the unicode characters defined in the JS
+        const initialBoard = [
+            ["╔", "═", "╗", "X"],
+            ["║", "X", "║", "═"],
+            ["╠", "╬", "╣", "║"],
+            ["╚", "═", "╝", "╨"]
+        ];
+        
+        // Note: '╬' was not in my original rotation map in JS plan, 
+        // need to make sure it's handled or use a subset.
+        // Checking my JS file:
+        // Straights: ║, ═
+        // Corners: ╔, ╗, ╝, ╚
+        // Ts: ╠, ╦, ╣, ╩
+        // Ends: ╥, ╡, ╨, ╞
+        // Wall: X
+        // I missed '╬' (Plus/Cross).
+        
+        // Let's stick to the supported set for now in this valid example.
+        const validBoard = [
+            ["╔", "═", "╗", "║"],
+            ["╠", "X", "╣", "║"],
+            ["╚", "═", "╝", "║"],
+            ["╔", "═", "╗", "║"]
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const game = new PipesGame('game-container', validBoard);
+        });
+    </script>
+</body>
+</html>
