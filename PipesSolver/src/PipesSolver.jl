@@ -2,6 +2,6 @@ module PipesSolver
 
 include("solver.jl")
 
-export solve, puzzle, SolverStats
+export solve, solve_all, puzzle, SolverStats
 
 end

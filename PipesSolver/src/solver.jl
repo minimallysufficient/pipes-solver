@@ -5,23 +5,23 @@ RIGHT = (0, 1)
 
 OPENINGS = Dict(
     # Straights
-    "║" => [UP, DOWN],
-    "═" => [LEFT, RIGHT],
+    "┃" => [UP, DOWN],
+    "━" => [LEFT, RIGHT],
     # Corners
-    "╔" => [DOWN, RIGHT],
-    "╗" => [DOWN, LEFT],
-    "╚" => [UP, RIGHT],
-    "╝" => [UP, LEFT],
+    "┏" => [DOWN, RIGHT],
+    "┓" => [DOWN, LEFT],
+    "┗" => [UP, RIGHT],
+    "┛" => [UP, LEFT],
     # Ts
-    "╠" => [UP, DOWN, RIGHT],
-    "╣" => [UP, DOWN, LEFT],
-    "╦" => [DOWN, LEFT, RIGHT],
-    "╩" => [UP, LEFT, RIGHT],
+    "┣" => [UP, DOWN, RIGHT],
+    "┫" => [UP, DOWN, LEFT],
+    "┳" => [DOWN, LEFT, RIGHT],
+    "┻" => [UP, LEFT, RIGHT],
     # Ends
-    "╥" => [DOWN],
-    "╨" => [UP],
-    "╡" => [LEFT ],
-    "╞" => [RIGHT],
+    "╻" => [DOWN],
+    "╹" => [UP],
+    "╸" => [LEFT ],
+    "╺" => [RIGHT],
     # Wall
     "X" => [],
 )
@@ -30,10 +30,10 @@ include("IncrementalConnectivity.jl")
 using .IncrementalConnectivity
 
 function possible_states(symbol)
-    sets = [["║", "═"],
-            ["╔", "╗", "╚", "╝"],
-            ["╠","╣","╦","╩"],
-            ["╥","╨","╡","╞"],
+    sets = [["┃", "━"],
+            ["┏", "┓", "┗", "┛"],
+            ["┣","┫","┳","┻"],
+            ["╻","╹","╸","╺"],
             ["X"]]
 
     for set in sets
@@ -66,34 +66,51 @@ function puzzle(initial_board::Matrix)
 end
 
 """
+    solve_all(puzzle)
+
+Generator that yields all possible solutions for the pipe puzzle.
+Returns a `Channel{States}` that can be iterated over.
+"""
+function solve_all(puzzle)
+    Channel{States}() do channel
+        stack = [(copy(puzzle.states), collect(filter(idx -> length(puzzle.states[idx]) == 1, CartesianIndices(puzzle.states))))]
+
+        while !isempty(stack)
+            (states, queue) = pop!(stack)
+            !propogate_constraints!(states, queue) && continue
+            !is_valid_state(states) && continue
+            
+            if issolved(states)
+                put!(channel, States(states))
+                continue
+            end
+
+            # Branch on most constrained state
+            unsolved = filter(idx -> length(states[idx]) > 1, CartesianIndices(states))
+            best_idx = argmin(idx -> length(states[idx]), unsolved)
+            
+            for choice in states[best_idx]
+                new_states = copy(states)
+                new_states[best_idx] = Set([choice])
+                push!(stack, (new_states, [best_idx]))
+            end
+        end
+    end
+end
+
+"""
     solve(puzzle)
 
 Attempt to solve the pipe puzzle using a combination of constraint propagation
 and iterative backtracking. Enforces connectivity constraints to ensure a single
 non-cyclic component.
 
-Returns the solved state matrix, or `nothing` if no solution exists.
+Returns the first solved state matrix found, or `nothing` if no solution exists.
 """
 function solve(puzzle)
-    stack = [(copy(puzzle.states), collect(filter(idx -> length(puzzle.states[idx]) == 1, CartesianIndices(puzzle.states))))]
-
-    while !isempty(stack)
-        (states, queue) = pop!(stack)
-        !propogate_constraints!(states, queue) && continue
-        !is_valid_state(states) && continue
-        issolved(states) && return States(states)
-
-        # Branch on most constrained state
-        unsolved = filter(idx -> length(states[idx]) > 1, CartesianIndices(states))
-        best_idx = argmin(idx -> length(states[idx]), unsolved)
-        
-        for choice in states[best_idx]
-            new_states = copy(states)
-            new_states[best_idx] = Set([choice])
-            push!(stack, (new_states, [best_idx]))
-        end
+    for solution in solve_all(puzzle)
+        return solution
     end
-
     return nothing
 end
 
@@ -131,9 +148,9 @@ function propogate_constraints!(states, queue)
 end
 
 function neighbors(idx, states)
-    return [(CartesianIndex(idx.I .+ dir), dir) 
-            for dir in [UP, DOWN, LEFT, RIGHT] 
-            if checkbounds(Bool, states, CartesianIndex(idx.I .+ dir))]
+    rows, cols = size(states)
+    return [(CartesianIndex(mod1(idx[1] + dir[1], rows), mod1(idx[2] + dir[2], cols)), dir) 
+            for dir in [UP, DOWN, LEFT, RIGHT]]
 end
 
 function is_valid_state(states)
@@ -162,11 +179,12 @@ function is_valid_state(states)
                 # Note: opposite_dir = (-dir[1], -dir[2])
                 has_opening = dir in OPENINGS[s]
                 neighbor_has_opening = (-dir[1], -dir[2]) in OPENINGS[s_neighbor]
+
+                has_opening != neighbor_has_opening && return false
+                !has_opening && continue
                 
-                if has_opening && neighbor_has_opening
-                    !valid_connection(connectivity, i, j) && return false
-                    combine!(connectivity, i, j)
-                end
+                !valid_connection(connectivity, i, j) && return false
+                combine!(connectivity, i, j)
             end
         end
     end
